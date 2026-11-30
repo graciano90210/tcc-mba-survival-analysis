@@ -1,0 +1,16 @@
+covariate,treino_2020_2024,treino_2021_2024
+ratio_atraso,1.392,1.38
+saldo_relativo,1.242,1.248
+dias_con_abono_prev,0.619,0.63
+pago_relativo_prev,0.723,0.737
+pct_abono_incompleto,1.065,1.069
+dias_sin_cobro_bloque,1.094,1.113
+log_total_credito,1.124,1.07
+plazo_dias,0.939,0.951
+ofi_31,1.231,1.242
+ofi_44,0.989,0.962
+primeiro_credito,1.051,0.982
+ult_pontualidade,0.991,0.987
+ult_razao_prazo,1.022,1.025
+ult_log_pago_final,1.056,1.066
+hist_pct_parcela_incompleta,0.864,0.869

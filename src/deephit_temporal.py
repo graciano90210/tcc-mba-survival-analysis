@@ -12,7 +12,8 @@ Mesmo desenho das demais comparações: fotografia do dia 21, treino com os
 créditos de 2020 a 2024, teste com os de janeiro a setembro de 2025. Dentro do
 treino, 20% dos clientes ficam separados para a parada antecipada (nenhum
 cliente aparece nas duas partes). Rede pequena (duas camadas de 32 neurônios,
-dropout de 0,2), hiperparâmetros fixos, cinco sementes; a previsão final é a
+dropout de 0,2, decaimento de pesos de 0,0001), hiperparâmetros fixos, cinco
+sementes; a previsão final é a
 média das cinco redes.
 
 Saída: reports/modelagem_v2/deephit_temporal.csv
@@ -86,7 +87,8 @@ def _ajustar_deephit(tr, va, semente, cortes):
     y_va = (_discretizar(va["dur"].to_numpy(), cortes).astype("int64"),
             va["status"].to_numpy("int64"))
     rede = Rede(len(BASE), n_riscos=2, n_tempos=len(cortes))
-    modelo = DeepHit(rede, tt.optim.Adam(lr=0.005), alpha=0.2, sigma=0.1,
+    # AdamW com decaimento de pesos (weight decay), recomendação do orientador
+    modelo = DeepHit(rede, tt.optim.AdamW(lr=0.005, decoupled_weight_decay=1e-4), alpha=0.2, sigma=0.1,
                      duration_index=cortes)
     modelo.fit(x_tr, y_tr, batch_size=256, epochs=200, verbose=False,
                callbacks=[tt.callbacks.EarlyStopping(patience=15)],

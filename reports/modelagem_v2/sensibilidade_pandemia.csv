@@ -1,0 +1,3 @@
+modelo,creditos_treino,defaults_treino,auc,captura_top10,c_uno
+treino_2020_2024,10326,150,0.9499,0.881,0.9485
+treino_2021_2024,10141,132,0.9515,0.881,0.9502

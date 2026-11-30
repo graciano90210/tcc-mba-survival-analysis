@@ -27,7 +27,7 @@ import pandas as pd
 import shap
 from lifelines import CoxPHFitter
 
-from cox_v2 import BASE, OUT_DIR, _cargar, _preparar
+from cox_v2 import BASE, HISTORIAL_COLS, OUT_DIR, _cargar, _preparar
 from reconstruir_dataset import SALIDA_DESENL
 from validacao_temporal import BLOQUE, FIM_TESTE, FIM_TREINO, INICIO_TESTE
 
@@ -77,7 +77,8 @@ def _motivo(var, valor):
     return f"{NOMES[var].lower()}: {valor:.2f}"
 
 
-def _figura_exemplo(valores, brutos, posicao, n, k=7):
+def _figura_exemplo(valores, brutos, posicao, n, k=7, desfecho="terminou em default",
+                    arquivo="shap_exemplo.png"):
     """Barras horizontais: quantas vezes cada variável multiplica o risco desse
     crédito em relação ao crédito médio (exp do valor SHAP)."""
     s = pd.Series(valores, index=BASE)
@@ -101,11 +102,11 @@ def _figura_exemplo(valores, brutos, posicao, n, k=7):
                   "multiplica o risco em relação ao crédito médio.", fontsize=9)
     total = np.exp(s.sum())
     ax.set_title(f"Crédito na posição {posicao} de {n} no dia 21 (risco {total:.0f} vezes "
-                 "o do crédito médio; terminou em default)".replace(".", ","), fontsize=11)
+                 f"o do crédito médio; {desfecho})".replace(".", ","), fontsize=11)
     for lado in ("top", "right", "left"):
         ax.spines[lado].set_visible(False)
     fig.tight_layout()
-    fig.savefig(FIG_DIR / "shap_exemplo.png", dpi=200, bbox_inches="tight")
+    fig.savefig(FIG_DIR / arquivo, dpi=200, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -188,6 +189,40 @@ def main():
     pos_ex = int(np.where(ordem == exemplo)[0][0]) + 1
     logging.info("exemplo: posição %d na lista", pos_ex)
     _figura_exemplo(sv.values[exemplo], brutos.iloc[exemplo], pos_ex, len(y))
+
+    # perfis contrastantes pedidos pelo orientador, ambos no top 10%:
+    # (a) cliente recorrente com bom histórico que piorou na terceira semana;
+    # (b) cliente no primeiro crédito com atraso desde o início
+    b = brutos.reset_index(drop=True)
+    no_top = np.isin(np.arange(len(y)), ordem[:n_top])
+    # contribuição conjunta do histórico (sem a marca de primeiro crédito)
+    hist_idx = [BASE.index(c) for c in HISTORIAL_COLS if c != "primeiro_credito"]
+    contrib_hist = sv.values[:, hist_idx].sum(1)
+    bom_hist = ((b["primeiro_credito"] == 0)
+                & (b["ult_pontualidade"] >= b.loc[b["primeiro_credito"] == 0, "ult_pontualidade"].median())
+                & (b["dias_con_abono_prev"] <= 2) & (b["ratio_atraso"] < 0.5)).to_numpy() \
+        & (contrib_hist < 0)
+    primeiro = ((b["primeiro_credito"] == 1) & (b["ratio_atraso"] >= 0.4)).to_numpy()
+    perfis = []
+    for nome, filtro, arquivo in [("recorrente_bom_historico", bom_hist, "shap_perfil_recorrente.png"),
+                                  ("primeiro_credito_atraso", primeiro, "shap_perfil_primeiro.png")]:
+        candidatos = [i for i in ordem if filtro[i] and no_top[i]]
+        if nome == "recorrente_bom_historico":    # o histórico que mais protege
+            candidatos = sorted(candidatos, key=lambda c: (-int(y[c]), contrib_hist[c]))
+        i = next((c for c in candidatos if y[c] == 1), candidatos[0])
+        pos = int(np.where(ordem == i)[0][0]) + 1
+        _figura_exemplo(sv.values[i], b.iloc[i], pos, len(y),
+                        desfecho="terminou em default" if y[i] == 1 else "não terminou em default",
+                        arquivo=arquivo)
+        perfis.append({"perfil": nome, "posicao": pos, "default": int(y[i]),
+                       "candidatos_no_top10": len(candidatos),
+                       "fator_historico": round(float(np.exp(contrib_hist[i])), 3),
+                       "fator_total": round(float(np.exp(sv.values[i].sum())), 1),
+                       **{v: round(float(b.iloc[i][v]), 3) for v in
+                          ["dias_con_abono_prev", "pago_relativo_prev", "ratio_atraso",
+                           "saldo_relativo", "ult_pontualidade", "ofi_31"]}})
+    pd.DataFrame(perfis).to_csv(OUT_DIR / "shap_perfis.csv", index=False)
+    logging.info("perfis: %s", perfis)
 
     logging.info("teste: %d créditos, %d defaults; top 10%% = %d créditos com %d defaults",
                  len(y), y.sum(), n_top, y[ordem[:n_top]].sum())

@@ -1,0 +1,5 @@
+modelo,c_uno,auc_media_120_180,auc_t120,auc_t150,auc_t180
+fine_gray,0.9485,0.9596,0.9628,0.9541,0.9552
+logistica,0.9427,0.9565,0.9598,0.9507,0.9522
+regra_dias_sem_pagamento,0.9273,0.9485,0.96,0.9292,0.9315
+regra_pagamento_relativo,0.9198,0.9449,0.9573,0.9237,0.9269
